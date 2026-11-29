@@ -6,7 +6,7 @@ const $=id=>document.getElementById(id);
 const say=(id,t,bad=false)=>{const e=$(id);if(e){e.textContent=t;e.style.color=bad?"#a33":""}};
 const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
-let user=null,mode="register",services=[],bookings=[];
+let user=null,services=[],bookings=[];
 const fallback=[
 ["Haircut","hair","A personalised cut shaped around your style."],["Haircut & Styling","hair","A fresh cut finished with a styled look."],
 ["Hair Wash & Blow Dry","hair","A refreshing wash and polished finish."],["Hair Spa","hair","A relaxing hair-care treatment."],
@@ -46,29 +46,23 @@ async function loadServices(){
 $("serviceGrid").addEventListener("click",e=>{const b=e.target.closest("[data-name]");if(!b)return;$("serviceSelect").value=b.dataset.id||b.dataset.name;summary();$("booking").scrollIntoView({behavior:"smooth"})});
 document.querySelectorAll(".filter").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll(".filter").forEach(x=>x.classList.toggle("active",x===b));render(b.dataset.filter)}));
 [$("serviceSelect"),dateInput,$("bookingTime")].forEach(x=>x.addEventListener("change",summary));
-function setUser(u){user=u;$("accountForm").hidden=!!u;$("accountWelcome").hidden=!u;$("adminToggle").hidden=!(u&&u.email?.toLowerCase()===ADMIN_EMAIL);if(u){$("welcomeName").textContent="Welcome, "+(u.user_metadata?.full_name||u.email);$("accountWelcome").querySelector("p").textContent="Signed in as "+u.email+". Your bookings are saved securely to your account.";}else{$("adminPanel").hidden=true;}}
+function setUser(u){user=u;$("accountForm").hidden=!!u;$("accountWelcome").hidden=!u;$("adminToggle").hidden=!(u&&u.email?.toLowerCase()===ADMIN_EMAIL);if(u){$("welcomeName").textContent="Signed in: "+u.email;$("accountWelcome").querySelector("p").textContent="Administrator session active.";}else{$("adminPanel").hidden=true;}}
 $("accountForm").addEventListener("submit",async e=>{
- e.preventDefault();const email=$("accountEmail").value.trim().toLowerCase(),password=$("accountPassword").value;const btn=$("accountSubmit");btn.disabled=true;say("accountMessage","Please wait…");
- try{
-  if(mode==="register"){
-   const name=$("accountName").value.trim();const {data,error}=await db.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:location.origin}});if(error)throw error;
-   if(data.session){setUser(data.user);say("accountMessage","Account created and signed in.");}
-   else say("accountMessage","Account created. Check your email confirmation link, then sign in.");
-  }else{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setUser(data.user);say("accountMessage","Signed in successfully.");}
- }catch(err){say("accountMessage",err.message||"Authentication failed.",true);}finally{btn.disabled=false;}
+ e.preventDefault();const email=$("accountEmail").value.trim().toLowerCase(),password=$("accountPassword").value;const btn=$("accountSubmit");btn.disabled=true;say("accountMessage","Signing in…");
+ try{const {data,error}=await db.auth.signInWithPassword({email,password});if(error)throw error;setUser(data.user);say("accountMessage","Admin signed in successfully.");}
+ catch(err){say("accountMessage",err.message||"Admin sign-in failed.",true);}finally{btn.disabled=false;}
 });
-document.querySelectorAll("[data-account-tab]").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.accountTab;document.querySelectorAll("[data-account-tab]").forEach(x=>x.classList.toggle("active",x===b));$("accountNameLabel").hidden=mode==="login";$("accountPassword").autocomplete=mode==="login"?"current-password":"new-password";$("accountSubmit").textContent=mode==="login"?"Sign in ↗":"Create account ↗";say("accountMessage","");}));
 $("accountLogout").addEventListener("click",async()=>{await db.auth.signOut();setUser(null);});
 db.auth.onAuthStateChange((_event,session)=>setUser(session?.user||null));
 async function initAuth(){const {data}=await db.auth.getSession();setUser(data.session?.user||null);}
 $("bookingForm").addEventListener("submit",async e=>{
- e.preventDefault();if(!user){say("formMessage","Please sign in before requesting an appointment.",true);$("account").scrollIntoView({behavior:"smooth"});return;}
+ e.preventDefault();
  const name=$("customerName").value.trim(),phone=$("customerPhone").value.trim(),service=selected(),date=dateInput.value,time=$("bookingTime").value,stylist=$("stylist").value,notes=$("bookingNotes").value.trim();
  if(!/^[6-9][0-9]{9}$/.test(phone)){say("formMessage","Enter a valid 10-digit Indian mobile number.",true);return;}
  if(!service||!date||!time||date<today()){say("formMessage","Choose a valid service, date and time.",true);return;}
  const btn=e.submitter;btn.disabled=true;say("formMessage","Saving your booking request…");
  try{
-  const {data,error}=await db.from("bookings").insert({user_id:user.id,customer_name:name,customer_phone:phone,service_id:service.id||null,service_name:service.name,appointment_date:date,appointment_time:time,stylist_preference:stylist,notes}).select("id").single();
+  const {data,error}=await db.from("bookings").insert({user_id:null,customer_name:name,customer_phone:phone,service_id:service.id||null,service_name:service.name,appointment_date:date,appointment_time:time,stylist_preference:stylist,notes}).select("id").single();
   if(error)throw error;
   say("formMessage","Booking request saved. Opening WhatsApp to notify the salon.");
   const msg="Hello Hair Studio, I submitted a booking request.\\nName: "+name+"\\nMobile: "+phone+"\\nService: "+service.name+"\\nDate: "+date+"\\nTime: "+time+"\\nStylist: "+stylist+"\\nBooking reference: "+data.id+"\\nNotes: "+(notes||"None")+"\\nPlease confirm availability and price.";
@@ -82,9 +76,9 @@ async function renderReviews(){
  if(!data?.length)list.textContent="No published reviews yet. Be the first to share your experience.";
 }
 $("reviewForm").addEventListener("submit",async e=>{
- e.preventDefault();if(!user){say("reviewMessage","Please sign in before submitting a review.",true);$("account").scrollIntoView({behavior:"smooth"});return;}
+ e.preventDefault();
  const btn=e.submitter;btn.disabled=true;
- try{const {error}=await db.from("reviews").insert({user_id:user.id,customer_name:$("reviewName").value.trim(),rating:Number($("reviewRating").value),review_text:$("reviewText").value.trim(),is_approved:false});if(error)throw error;e.target.reset();say("reviewMessage","Review submitted and waiting for salon approval.");}
+ try{const {error}=await db.from("reviews").insert({user_id:null,customer_name:$("reviewName").value.trim(),rating:Number($("reviewRating").value),review_text:$("reviewText").value.trim(),is_approved:false});if(error)throw error;e.target.reset();say("reviewMessage","Review submitted and waiting for salon approval.");}
  catch(err){say("reviewMessage",err.message||"Could not submit review.",true);}finally{btn.disabled=false;}
 });
 function downloadCSV(rows){
