@@ -54,7 +54,7 @@ document.getElementById("bookingForm").addEventListener("submit",e=>{
  const saved=JSON.parse(localStorage.getItem("hairStudioBookingRequests")||"[]");saved.push(request);localStorage.setItem("hairStudioBookingRequests",JSON.stringify(saved));
  const text=`Hello Hair Studio,%0A%0AI would like to request an appointment.%0A%0AName: ${encodeURIComponent(name)}%0AMobile: ${encodeURIComponent(phone)}%0AService: ${encodeURIComponent(service)}%0APreferred date: ${encodeURIComponent(date)}%0APreferred time: ${encodeURIComponent(time)}%0AStylist preference: ${encodeURIComponent(stylist)}%0ANotes: ${encodeURIComponent(notes||"None")}%0A%0APlease confirm availability and the final price.`;
  msg.textContent="Your appointment details are ready. WhatsApp is opening — tap Send to submit your request.";
- window.open("https://wa.me/919971134008?text="+text,"_blank","noopener");
+ window.open("https://wa.me/919355772760?text="+text,"_blank","noopener");
 });
 document.getElementById("menuToggle").addEventListener("click",()=>document.getElementById("navMenu").classList.toggle("open"));
 document.querySelectorAll("#navMenu a").forEach(a=>a.addEventListener("click",()=>document.getElementById("navMenu").classList.remove("open")));
